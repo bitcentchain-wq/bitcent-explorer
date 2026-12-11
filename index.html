@@ -254,8 +254,15 @@
     const encoder = new TextEncoder();
     const livePeerMiners = new Map();
 
+    // Opsional: jika sudah punya URL Node HTTPS publik, bisa lewat ?node=https://... atau localStorage bitcent_node_url
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramNodeUrl = (urlParams.get("node") || "").trim().replace(/\/+$/, "");
+    if (/^https?:\/\//i.test(paramNodeUrl)) {
+      try { localStorage.setItem("bitcent_node_url", paramNodeUrl); } catch (_) {}
+    }
+
     let explorerState = {
-      nodeUrl: "http://127.0.0.1:3000",
+      nodeUrl: paramNodeUrl || localStorage.getItem("bitcent_node_url") || "http://127.0.0.1:3000",
       chain: [],
       mempool: [],
       walletsVault: {},
@@ -266,7 +273,8 @@
       searchQuery: "",
       selectedItem: null,
       nodeConnected: false,
-      activeMinersCount: 1
+      activeMinersCount: 1,
+      dataSourceLabel: "Local"
     };
 
     function toHex(u8) {
@@ -297,6 +305,15 @@
       const whole = abs / CENT_PER_BCT;
       const frac = (abs % CENT_PER_BCT).toString().padStart(8, "0");
       return `${neg ? "-" : ""}${whole.toString()}.${frac}`;
+    }
+
+    function parseBigIntSafe(val, fallback = 0n) {
+      try {
+        if (typeof val === "bigint") return val;
+        if (typeof val === "number" && Number.isFinite(val)) return BigInt(Math.trunc(val));
+        if (typeof val === "string" && val.trim() !== "") return BigInt(val.trim());
+      } catch (_) {}
+      return fallback;
     }
 
     function escapeHtml(str) {
@@ -382,6 +399,16 @@
       });
     }
 
+    function extractChainArray(obj) {
+      if (!obj) return null;
+      if (Array.isArray(obj)) return obj.length && ("hash" in obj[0] || "index" in obj[0]) ? obj : null;
+      if (Array.isArray(obj.chain)) return obj.chain;
+      if (Array.isArray(obj.blocks)) return obj.blocks;
+      if (Array.isArray(obj.ledger)) return obj.ledger;
+      if (obj.state && Array.isArray(obj.state.chain)) return obj.state.chain;
+      return null;
+    }
+
     async function makeGenesisBlock() {
       const g = {
         index: 0,
@@ -455,37 +482,39 @@
 
     async function loadExplorerData() {
       const genesis = await makeGenesisBlock();
-      let foundChain = [genesis];
-      let foundMempool = [];
-      let foundVault = {};
-      let foundWallet = null;
-      let foundHashrate = 0;
-      let foundLogs = [];
-      let foundNode = localStorage.getItem("bitcent_node_url") || "http://127.0.0.1:3000";
+      let foundChain = explorerState.chain.length > 1 ? explorerState.chain.slice() : [genesis];
+      let foundMempool = Array.isArray(explorerState.mempool) ? explorerState.mempool.slice() : [];
+      let foundVault = Object.assign({}, explorerState.walletsVault || {});
+      let foundWallet = explorerState.wallet || null;
+      let foundHashrate = Number(explorerState.hashrate) || 0;
+      let foundLogs = Array.isArray(explorerState.powLogs) ? explorerState.powLogs.slice() : [];
+      let foundNode = paramNodeUrl || localStorage.getItem("bitcent_node_url") || "http://127.0.0.1:3000";
+      let sourceLabel = "Local Storage";
 
       const rawSources = [];
       const idbRaw = await readIndexedDbSnapshot();
-      if (idbRaw) rawSources.push(idbRaw);
+      if (idbRaw) rawSources.push({ label: "IndexedDB", raw: idbRaw });
       const encRaw = localStorage.getItem(ENC_STORAGE_KEY);
-      if (encRaw) rawSources.push(encRaw);
+      if (encRaw) rawSources.push({ label: "Encrypted Vault", raw: encRaw });
       for (const key of [STORAGE_KEY, ...LEGACY_STORAGE_KEYS]) {
         const val = localStorage.getItem(key);
-        if (val) rawSources.push(val);
+        if (val) rawSources.push({ label: key, raw: val });
       }
 
-      for (const raw of rawSources) {
-        let obj = (await tryDecryptStorage(raw)) || null;
+      for (const item of rawSources) {
+        let obj = (await tryDecryptStorage(item.raw)) || null;
         if (!obj) {
-          try { obj = JSON.parse(raw); } catch (_) { obj = null; }
+          try { obj = JSON.parse(item.raw); } catch (_) { obj = null; }
         }
         if (!obj || typeof obj !== "object") continue;
 
-        if (typeof obj.nodeUrl === "string" && /^https?:\/\//i.test(obj.nodeUrl.trim())) {
+        if (!paramNodeUrl && typeof obj.nodeUrl === "string" && /^https?:\/\//i.test(obj.nodeUrl.trim())) {
           foundNode = obj.nodeUrl.trim().replace(/\/+$/, "");
         }
-        const candChain = Array.isArray(obj.chain) ? obj.chain : (Array.isArray(obj.blocks) ? obj.blocks : null);
+        const candChain = extractChainArray(obj);
         if (candChain && candChain.length > foundChain.length) {
           foundChain = candChain;
+          sourceLabel = item.label;
         }
         if (Array.isArray(obj.mempool) && obj.mempool.length > foundMempool.length) {
           foundMempool = obj.mempool;
@@ -511,30 +540,41 @@
       explorerState.wallet = foundWallet;
       explorerState.hashrate = foundHashrate;
       explorerState.powLogs = foundLogs;
+      explorerState.dataSourceLabel = sourceLabel;
       syncActiveMiningTelemetryFromState();
 
-      try {
-        let res = await fetch(`${foundNode}/api/chain`, { cache: "no-store" }).catch(() => null);
-        if (!res || res.status === 404) {
-          res = await fetch(`${foundNode}/chain`, { cache: "no-store" }).catch(() => null);
-        }
-        if (res && res.ok) {
-          const data = await res.json();
-          explorerState.nodeConnected = true;
-          if (typeof data.activeMiners === "number") {
-            explorerState.activeMinersCount = Math.max(1, data.activeMiners);
+      // Hanya fetch node jika bukan localhost 127.0.0.1 di halaman HTTPS atau jika sudah diarahkan ke URL publik
+      const isLocalhost = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(foundNode);
+      const shouldFetchNode = !isLocalhost || window.location.protocol === "http:";
+
+      if (shouldFetchNode) {
+        try {
+          let res = await fetch(`${foundNode}/api/chain`, { cache: "no-store" }).catch(() => null);
+          if (!res || res.status === 404) {
+            res = await fetch(`${foundNode}/chain`, { cache: "no-store" }).catch(() => null);
           }
-          if (Array.isArray(data.chain) && data.chain.length > explorerState.chain.length) {
-            explorerState.chain = data.chain;
+          if (res && res.ok) {
+            const data = await res.json();
+            explorerState.nodeConnected = true;
+            explorerState.dataSourceLabel = "Remote Node";
+            if (typeof data.activeMiners === "number") {
+              explorerState.activeMinersCount = Math.max(1, data.activeMiners);
+            }
+            const nodeChain = extractChainArray(data);
+            if (nodeChain && nodeChain.length > explorerState.chain.length) {
+              explorerState.chain = nodeChain;
+            }
+            const nodePool = Array.isArray(data.mempool) ? data.mempool : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
+            if (nodePool.length > 0) {
+              explorerState.mempool = nodePool;
+            }
+          } else {
+            explorerState.nodeConnected = false;
           }
-          const nodePool = Array.isArray(data.mempool) ? data.mempool : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
-          if (nodePool.length > 0) {
-            explorerState.mempool = nodePool;
-          }
-        } else {
+        } catch (_) {
           explorerState.nodeConnected = false;
         }
-      } catch (_) {
+      } else {
         explorerState.nodeConnected = false;
       }
 
@@ -552,7 +592,7 @@
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        const candChain = Array.isArray(parsed.chain) ? parsed.chain : (Array.isArray(parsed.blocks) ? parsed.blocks : null);
+        const candChain = extractChainArray(parsed);
         if (!candChain || candChain.length === 0) {
           showBanner("File JSON tidak memuat rantai blok yang valid.", true);
           return;
@@ -572,6 +612,7 @@
         if (Number(parsed.hashrate) > 0) {
           explorerState.hashrate = Number(parsed.hashrate);
         }
+        explorerState.dataSourceLabel = "JSON Import";
         syncActiveMiningTelemetryFromState();
         explorerState.selectedItem = { kind: "block", data: explorerState.chain[explorerState.chain.length - 1] };
         renderExplorer(computeLedgerSummary(explorerState.chain));
@@ -604,13 +645,13 @@
           badInfo = `Blok #${i} rusak`;
           break;
         }
-        if (i > 0 && b.prevHash !== chainArr[i - 1].hash) {
+        if (i > 0 && b.prevHash && chainArr[i - 1].hash && b.prevHash !== chainArr[i - 1].hash) {
           chainOk = false;
           badInfo = `prevHash blok #${i} tidak cocok dengan blok #${i - 1}`;
           break;
         }
-        const rew = BigInt(b.rewardCents || "0");
-        const fee = BigInt(b.feesCents || "0");
+        const rew = parseBigIntSafe(b.rewardCents, 0n);
+        const fee = parseBigIntSafe(b.feesCents, 0n);
         mintedCents += rew;
         totalFeesCents += fee;
 
@@ -624,8 +665,8 @@
         if (b.tx && typeof b.tx === "object") {
           const txFrom = String(b.tx.from || "").trim().toLowerCase();
           const txTo = String(b.tx.to || "").trim().toLowerCase();
-          const amt = BigInt(b.tx.amountCents || "0");
-          const txFee = BigInt(b.tx.feeCents || "0");
+          const amt = parseBigIntSafe(b.tx.amountCents, 0n);
+          const txFee = parseBigIntSafe(b.tx.feeCents, 0n);
           const currFrom = balances.get(txFrom) || 0n;
           if (currFrom < amt + txFee) {
             chainOk = false;
@@ -636,7 +677,7 @@
             addBal(miner, rew + txFee);
           }
           confirmedTxs.push({
-            blockIndex: b.index,
+            blockIndex: b.index ?? i,
             blockHash: b.hash,
             timestamp: b.timestamp,
             tx: b.tx
@@ -666,16 +707,16 @@
       if (sel.kind === "block") {
         const b = sel.data;
         badge.textContent = `BLOCK #${b.index}`;
-        const rewStr = formatCents(BigInt(b.rewardCents || "0"));
-        const feeStr = formatCents(BigInt(b.feesCents || "0"));
+        const rewStr = formatCents(parseBigIntSafe(b.rewardCents, 0n));
+        const feeStr = formatCents(parseBigIntSafe(b.feesCents, 0n));
         const txHtml = b.tx
           ? `<div class="pt-2 border-t border-slate-800 space-y-1">
                <div class="text-amber-300 font-bold">Transaksi dalam Blok</div>
                <div>txId: <span class="text-sky-300">${escapeHtml(b.tx.txId || "-")}</span></div>
                <div>From: <span class="text-slate-200">${escapeHtml(b.tx.from || "-")}</span></div>
                <div>To: <span class="text-emerald-300">${escapeHtml(b.tx.to || "-")}</span></div>
-               <div>Amount: <span class="text-white font-bold">${formatCents(BigInt(b.tx.amountCents || "0"))} BCT</span></div>
-               <div>Fee: <span class="text-amber-300">${BigInt(b.tx.feeCents || "0").toString()} Cent</span></div>
+               <div>Amount: <span class="text-white font-bold">${formatCents(parseBigIntSafe(b.tx.amountCents, 0n))} BCT</span></div>
+               <div>Fee: <span class="text-amber-300">${parseBigIntSafe(b.tx.feeCents, 0n).toString()} Cent</span></div>
              </div>`
           : `<div class="pt-2 border-t border-slate-800 text-slate-400">Blok murni reward penambangan (tanpa transfer pengguna).</div>`;
 
@@ -699,8 +740,8 @@
           <div>TxID: <span class="text-sky-300">${escapeHtml(tx.txId || "-")}</span></div>
           <div>From: <span class="text-slate-200">${escapeHtml(tx.from || "-")}</span></div>
           <div>To: <span class="text-emerald-300">${escapeHtml(tx.to || "-")}</span></div>
-          <div>Amount: <span class="text-white font-bold">${formatCents(BigInt(tx.amountCents || "0"))} BCT</span></div>
-          <div>Gas Fee: <span class="text-amber-300 font-bold">${BigInt(tx.feeCents || "0").toString()} Cent</span></div>
+          <div>Amount: <span class="text-white font-bold">${formatCents(parseBigIntSafe(tx.amountCents, 0n))} BCT</span></div>
+          <div>Gas Fee: <span class="text-amber-300 font-bold">${parseBigIntSafe(tx.feeCents, 0n).toString()} Cent</span></div>
           <div>Nonce Tx: <span class="text-slate-300">${escapeHtml(tx.txNonce || "-")}</span></div>
           <div>Time: <span class="text-slate-300">${tx.timestamp ? new Date(tx.timestamp * 1000).toLocaleString("id-ID") : "-"}</span></div>
         `;
@@ -725,9 +766,9 @@
 
       document.getElementById("badgeSyncMode").textContent = explorerState.nodeConnected
         ? "NODE CONNECTED + LIVE"
-        : "LIVE SYNC + BROADCAST";
+        : `LIVE ${explorerState.dataSourceLabel.toUpperCase()}`;
       document.getElementById("txtNodeEndpoint").textContent =
-        `Node: ${explorerState.nodeUrl} • ${explorerState.nodeConnected ? "Online" : "Local/Broadcast Sync"} • Auto-Sync 2s`;
+        `Node: ${explorerState.nodeUrl} • ${explorerState.nodeConnected ? "Online" : explorerState.dataSourceLabel} • Auto-Sync 2s`;
 
       document.getElementById("kpiHeight").textContent = `#${height}`;
       document.getElementById("kpiDiffMiners").textContent = `Diff ${diffVal} • ${explorerState.activeMinersCount} Miner`;
@@ -755,7 +796,7 @@
       }
 
       for (const b of recentBlocks) {
-        const rew = formatCents(BigInt(b.rewardCents || "0"));
+        const rew = formatCents(parseBigIntSafe(b.rewardCents, 0n));
         const hasTxLabel = b.tx ? "1 Tx" : "Reward";
         stripHtml += `
           <button type="button" onclick='selectBlockByIndex(${Number(b.index)})' class="block-tile shrink-0 w-40 rounded-2xl p-3 text-left flex flex-col justify-between">
@@ -795,7 +836,7 @@
                 <div class="mono text-[11px] text-slate-300 truncate">${escapeHtml(b.hash)}</div>
                 <div class="mono text-[10px] text-slate-400 truncate">Miner: ${escapeHtml(b.miner || "GENESIS")}</div>
               </div>
-              <span class="mono text-xs font-bold text-emerald-300 shrink-0">+${formatCents(BigInt(b.rewardCents || "0"))} BCT</span>
+              <span class="mono text-xs font-bold text-emerald-300 shrink-0">+${formatCents(parseBigIntSafe(b.rewardCents, 0n))} BCT</span>
             </div>`);
           }
         }
@@ -831,7 +872,7 @@
               <div class="mono text-[10px] text-slate-400 truncate mt-0.5">Miner: ${escapeHtml(b.miner || "GENESIS")}</div>
             </div>
             <div class="text-right shrink-0">
-              <div class="mono text-xs font-extrabold text-emerald-300">+${formatCents(BigInt(b.rewardCents || "0"))} BCT</div>
+              <div class="mono text-xs font-extrabold text-emerald-300">+${formatCents(parseBigIntSafe(b.rewardCents, 0n))} BCT</div>
               <div class="mono text-[10px] text-slate-500">${b.timestamp ? new Date(b.timestamp * 1000).toLocaleTimeString("id-ID") : "-"}</div>
             </div>
           </div>
@@ -849,8 +890,8 @@
                 <div class="mono text-[10px] text-emerald-300 truncate">To: ${escapeHtml(tx.to || "-")}</div>
               </div>
               <div class="text-right shrink-0">
-                <div class="mono text-xs font-extrabold text-white">${formatCents(BigInt(tx.amountCents || "0"))} BCT</div>
-                <div class="mono text-[10px] text-amber-300">Fee: ${BigInt(tx.feeCents || "0").toString()} Cent</div>
+                <div class="mono text-xs font-extrabold text-white">${formatCents(parseBigIntSafe(tx.amountCents, 0n))} BCT</div>
+                <div class="mono text-[10px] text-amber-300">Fee: ${parseBigIntSafe(tx.feeCents, 0n).toString()} Cent</div>
               </div>
             </div>
           `).join("");
@@ -869,8 +910,8 @@
                 <div class="mono text-[10px] text-emerald-300 truncate">To: ${escapeHtml(item.tx.to || "-")}</div>
               </div>
               <div class="text-right shrink-0">
-                <div class="mono text-xs font-extrabold text-emerald-300">${formatCents(BigInt(item.tx.amountCents || "0"))} BCT</div>
-                <div class="mono text-[10px] text-amber-300">Fee: ${BigInt(item.tx.feeCents || "0").toString()} Cent</div>
+                <div class="mono text-xs font-extrabold text-emerald-300">${formatCents(parseBigIntSafe(item.tx.amountCents, 0n))} BCT</div>
+                <div class="mono text-[10px] text-amber-300">Fee: ${parseBigIntSafe(item.tx.feeCents, 0n).toString()} Cent</div>
               </div>
             </div>
           `).join("");
@@ -1000,7 +1041,7 @@
       const summary = computeLedgerSummary(explorerState.chain);
       renderExplorer(summary);
       if (showFeedback) {
-        showBanner(`Sinkronisasi selesai • Tinggi rantai saat ini #${Math.max(0, explorerState.chain.length - 1)}.`, false);
+        showBanner(`Sinkronisasi selesai (${explorerState.dataSourceLabel}) • Tinggi rantai saat ini #${Math.max(0, explorerState.chain.length - 1)}.`, false);
       }
     }
 
