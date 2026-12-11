@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bitcent (BCT) Mempool & Block Explorer</title>
+  <title>Bit (BIT) Mempool & Block Explorer</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap');
@@ -77,7 +77,7 @@
     <header class="card rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0" style="filter: drop-shadow(0 8px 18px rgba(124, 58, 237, 0.45));">
-          <svg class="w-full h-full" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-label="Bitcent (BCT) Logo">
+          <svg class="w-full h-full" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-label="Bit (BIT) Logo">
             <defs>
               <radialGradient id="expPurpleCoin" cx="38%" cy="30%" r="72%">
                 <stop offset="0%" stop-color="#9b51ff" />
@@ -101,7 +101,7 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">Bitcent Mempool & Explorer</h1>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">Bit (BIT) Mempool & Explorer</h1>
             <span id="badgeSyncMode" class="mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
               LIVE LOCAL + NODE
             </span>
@@ -115,7 +115,7 @@
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
         <div class="flex items-center gap-1.5 flex-1 sm:w-80 rounded-xl bg-slate-950/90 border border-slate-700/80 px-3 py-2">
           <span class="text-xs text-slate-400">🔍</span>
-          <input id="inpSearchQuery" type="text" placeholder="Cari blok (#1), hash, txId, atau bct-..." onkeydown="if(event.key==='Enter') runExplorerSearch()" class="w-full bg-transparent mono text-xs text-white focus:outline-none" />
+          <input id="inpSearchQuery" type="text" placeholder="Cari blok (#1), hash, txId, atau bs:..." onkeydown="if(event.key==='Enter') runExplorerSearch()" class="w-full bg-transparent mono text-xs text-white focus:outline-none" />
           <button id="btnClearSearch" type="button" onclick="clearExplorerSearch()" class="hidden text-[11px] text-slate-400 hover:text-white px-1">✕</button>
         </div>
         <button type="button" onclick="runExplorerSearch()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition">
@@ -142,25 +142,25 @@
       <div class="card rounded-2xl p-3.5">
         <div class="text-[11px] text-slate-400">Tinggi Blok (Height)</div>
         <div id="kpiHeight" class="mono text-xl font-extrabold text-white mt-0.5">#0</div>
-        <div id="kpiDiffMiners" class="mono text-[11px] text-amber-300 mt-1">Diff 16 • 1 Miner</div>
+        <div id="kpiDiffMiners" class="mono text-[11px] text-amber-300 mt-1">Diff 18 • 1 Miner</div>
       </div>
 
       <div class="card rounded-2xl p-3.5">
         <div class="text-[11px] text-slate-400">Antrean Mempool</div>
         <div id="kpiMempoolCount" class="mono text-xl font-extrabold text-amber-300 mt-0.5">0 Tx</div>
-        <div id="kpiMempoolFee" class="mono text-[11px] text-slate-400 mt-1">Est. Fee: 1–210 Cent</div>
+        <div id="kpiMempoolFee" class="mono text-[11px] text-slate-400 mt-1">Est. Fee: 1–210 Units</div>
       </div>
 
       <div class="card rounded-2xl p-3.5">
         <div class="text-[11px] text-slate-400">Suplai Tercetak (Minted)</div>
         <div id="kpiMintedSupply" class="mono text-lg sm:text-xl font-extrabold text-emerald-300 mt-0.5 truncate">0.00000000</div>
-        <div class="mono text-[11px] text-slate-400 mt-1">Cap: 2,100,000.00000000 BCT</div>
+        <div class="mono text-[11px] text-slate-400 mt-1">Cap: 2,100,000.00000000 BIT</div>
       </div>
 
       <div class="card rounded-2xl p-3.5">
         <div class="text-[11px] text-slate-400">Hashrate & Halving</div>
         <div id="kpiHashrate" class="mono text-xl font-extrabold text-sky-300 mt-0.5">0 H/s</div>
-        <div id="kpiHalving" class="mono text-[11px] text-slate-400 mt-1">Reward: 10 BCT / 2100 blk</div>
+        <div id="kpiHalving" class="mono text-[11px] text-slate-400 mt-1">Reward: 10 BIT / 2100 blk</div>
       </div>
     </section>
 
@@ -235,7 +235,8 @@
     const MAX_SUPPLY_BCT = 2_100_000n;
     const MAX_SUPPLY_CENTS = MAX_SUPPLY_BCT * CENT_PER_BCT;
     const INITIAL_REWARD_CENTS = 10n * CENT_PER_BCT;
-    const BASE_DIFFICULTY = 16;
+    const BASE_DIFFICULTY = 18;
+    const GENESIS_DIFFICULTY = 16;
 
     const STORAGE_KEY = "bitcent_210k_v2_state";
     const ENC_STORAGE_KEY = "bitcent_210k_v3_enc";
@@ -254,7 +255,6 @@
     const encoder = new TextEncoder();
     const livePeerMiners = new Map();
 
-    // Opsional: jika sudah punya URL Node HTTPS publik, bisa lewat ?node=https://... atau localStorage bitcent_node_url
     const urlParams = new URLSearchParams(window.location.search);
     const paramNodeUrl = (urlParams.get("node") || "").trim().replace(/\/+$/, "");
     if (/^https?:\/\//i.test(paramNodeUrl)) {
@@ -414,7 +414,7 @@
         index: 0,
         prevHash: "0".repeat(64),
         timestamp: 1735689600,
-        difficulty: BASE_DIFFICULTY,
+        difficulty: GENESIS_DIFFICULTY,
         activeMiners: 1,
         nonce: 0,
         miner: "GENESIS",
@@ -482,12 +482,12 @@
 
     async function loadExplorerData() {
       const genesis = await makeGenesisBlock();
-      let foundChain = explorerState.chain.length > 1 ? explorerState.chain.slice() : [genesis];
-      let foundMempool = Array.isArray(explorerState.mempool) ? explorerState.mempool.slice() : [];
-      let foundVault = Object.assign({}, explorerState.walletsVault || {});
-      let foundWallet = explorerState.wallet || null;
-      let foundHashrate = Number(explorerState.hashrate) || 0;
-      let foundLogs = Array.isArray(explorerState.powLogs) ? explorerState.powLogs.slice() : [];
+      let foundChain = [genesis];
+      let foundMempool = [];
+      let foundVault = {};
+      let foundWallet = null;
+      let foundHashrate = 0;
+      let foundLogs = [];
       let foundNode = paramNodeUrl || localStorage.getItem("bitcent_node_url") || "http://127.0.0.1:3000";
       let sourceLabel = "Local Storage";
 
@@ -512,7 +512,7 @@
           foundNode = obj.nodeUrl.trim().replace(/\/+$/, "");
         }
         const candChain = extractChainArray(obj);
-        if (candChain && candChain.length > foundChain.length) {
+        if (candChain && candChain.length >= foundChain.length) {
           foundChain = candChain;
           sourceLabel = item.label;
         }
@@ -543,7 +543,6 @@
       explorerState.dataSourceLabel = sourceLabel;
       syncActiveMiningTelemetryFromState();
 
-      // Hanya fetch node jika bukan localhost 127.0.0.1 di halaman HTTPS atau jika sudah diarahkan ke URL publik
       const isLocalhost = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(foundNode);
       const shouldFetchNode = !isLocalhost || window.location.protocol === "http:";
 
@@ -565,9 +564,7 @@
               explorerState.chain = nodeChain;
             }
             const nodePool = Array.isArray(data.mempool) ? data.mempool : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
-            if (nodePool.length > 0) {
-              explorerState.mempool = nodePool;
-            }
+            explorerState.mempool = nodePool;
           } else {
             explorerState.nodeConnected = false;
           }
@@ -597,21 +594,17 @@
           showBanner("File JSON tidak memuat rantai blok yang valid.", true);
           return;
         }
-        if (candChain.length >= explorerState.chain.length) {
-          explorerState.chain = candChain;
-        }
+        explorerState.chain = candChain;
         if (parsed.walletsVault && typeof parsed.walletsVault === "object") {
           explorerState.walletsVault = Object.assign({}, explorerState.walletsVault, parsed.walletsVault);
         }
         if (parsed.wallet && parsed.wallet.address) {
           explorerState.wallet = parsed.wallet;
         }
-        if (Array.isArray(parsed.powLogs) && parsed.powLogs.length) {
+        if (Array.isArray(parsed.powLogs)) {
           explorerState.powLogs = parsed.powLogs;
         }
-        if (Number(parsed.hashrate) > 0) {
-          explorerState.hashrate = Number(parsed.hashrate);
-        }
+        explorerState.hashrate = Number(parsed.hashrate) || 0;
         explorerState.dataSourceLabel = "JSON Import";
         syncActiveMiningTelemetryFromState();
         explorerState.selectedItem = { kind: "block", data: explorerState.chain[explorerState.chain.length - 1] };
@@ -657,7 +650,7 @@
 
         if (mintedCents > MAX_SUPPLY_CENTS) {
           chainOk = false;
-          badInfo = `Suplai melebihi batas 2,100,000 BCT di blok #${i}`;
+          badInfo = `Suplai melebihi batas 2,100,000 BIT di blok #${i}`;
           break;
         }
 
@@ -715,8 +708,8 @@
                <div>txId: <span class="text-sky-300">${escapeHtml(b.tx.txId || "-")}</span></div>
                <div>From: <span class="text-slate-200">${escapeHtml(b.tx.from || "-")}</span></div>
                <div>To: <span class="text-emerald-300">${escapeHtml(b.tx.to || "-")}</span></div>
-               <div>Amount: <span class="text-white font-bold">${formatCents(parseBigIntSafe(b.tx.amountCents, 0n))} BCT</span></div>
-               <div>Fee: <span class="text-amber-300">${parseBigIntSafe(b.tx.feeCents, 0n).toString()} Cent</span></div>
+               <div>Amount: <span class="text-white font-bold">${formatCents(parseBigIntSafe(b.tx.amountCents, 0n))} BIT</span></div>
+               <div>Fee: <span class="text-amber-300">${parseBigIntSafe(b.tx.feeCents, 0n).toString()} Units</span></div>
              </div>`
           : `<div class="pt-2 border-t border-slate-800 text-slate-400">Blok murni reward penambangan (tanpa transfer pengguna).</div>`;
 
@@ -727,8 +720,8 @@
           <div>Miner: <span class="text-violet-300">${escapeHtml(b.miner || "GENESIS")}</span></div>
           <div>Nonce: <span class="text-amber-300">${Number(b.nonce || 0).toLocaleString()}</span></div>
           <div>Difficulty: <span class="text-sky-300">${Number(b.difficulty || BASE_DIFFICULTY)}</span></div>
-          <div>Reward: <span class="text-emerald-300 font-bold">+${rewStr} BCT</span></div>
-          <div>Fees: <span class="text-amber-300">${feeStr} BCT</span></div>
+          <div>Reward: <span class="text-emerald-300 font-bold">+${rewStr} BIT</span></div>
+          <div>Fees: <span class="text-amber-300">${feeStr} BIT</span></div>
           <div>Time: <span class="text-slate-300">${b.timestamp ? new Date(b.timestamp * 1000).toLocaleString("id-ID") : "-"}</span></div>
           ${txHtml}
         `;
@@ -740,8 +733,8 @@
           <div>TxID: <span class="text-sky-300">${escapeHtml(tx.txId || "-")}</span></div>
           <div>From: <span class="text-slate-200">${escapeHtml(tx.from || "-")}</span></div>
           <div>To: <span class="text-emerald-300">${escapeHtml(tx.to || "-")}</span></div>
-          <div>Amount: <span class="text-white font-bold">${formatCents(parseBigIntSafe(tx.amountCents, 0n))} BCT</span></div>
-          <div>Gas Fee: <span class="text-amber-300 font-bold">${parseBigIntSafe(tx.feeCents, 0n).toString()} Cent</span></div>
+          <div>Amount: <span class="text-white font-bold">${formatCents(parseBigIntSafe(tx.amountCents, 0n))} BIT</span></div>
+          <div>Gas Fee: <span class="text-amber-300 font-bold">${parseBigIntSafe(tx.feeCents, 0n).toString()} Units</span></div>
           <div>Nonce Tx: <span class="text-slate-300">${escapeHtml(tx.txNonce || "-")}</span></div>
           <div>Time: <span class="text-slate-300">${tx.timestamp ? new Date(tx.timestamp * 1000).toLocaleString("id-ID") : "-"}</span></div>
         `;
@@ -749,7 +742,7 @@
         badge.textContent = "ADDRESS";
         box.innerHTML = `
           <div>Address: <span class="text-emerald-300 font-bold">${escapeHtml(sel.address)}</span></div>
-          <div>Saldo Buku Besar: <span class="text-white font-bold">${formatCents(sel.balanceCents || 0n)} BCT</span></div>
+          <div>Saldo Buku Besar: <span class="text-white font-bold">${formatCents(sel.balanceCents || 0n)} BIT</span></div>
           <div>Blok Ditambang: <span class="text-amber-300 font-bold">${sel.minedBlocksCount || 0} blok</span></div>
         `;
       }
@@ -762,7 +755,7 @@
       const currRewardBct = (Number(currRewardCents) / 100_000_000).toString();
       const memCount = Array.isArray(explorerState.mempool) ? explorerState.mempool.length : 0;
       const lastBlock = explorerState.chain[explorerState.chain.length - 1] || {};
-      const diffVal = Number(lastBlock.difficulty || BASE_DIFFICULTY);
+      const diffVal = Number(lastBlock.index) === 0 ? BASE_DIFFICULTY : Number(lastBlock.difficulty || BASE_DIFFICULTY);
 
       document.getElementById("badgeSyncMode").textContent = explorerState.nodeConnected
         ? "NODE CONNECTED + LIVE"
@@ -773,9 +766,9 @@
       document.getElementById("kpiHeight").textContent = `#${height}`;
       document.getElementById("kpiDiffMiners").textContent = `Diff ${diffVal} • ${explorerState.activeMinersCount} Miner`;
       document.getElementById("kpiMempoolCount").textContent = `${memCount} Tx`;
-      document.getElementById("kpiMintedSupply").textContent = `${formatCents(summary.mintedCents)} BCT`;
+      document.getElementById("kpiMintedSupply").textContent = `${formatCents(summary.mintedCents)} BIT`;
       document.getElementById("kpiHashrate").textContent = `${Math.round(explorerState.hashrate).toLocaleString()} H/s`;
-      document.getElementById("kpiHalving").textContent = `Reward: ${currRewardBct} BCT • Halving #${halvingIdx}`;
+      document.getElementById("kpiHalving").textContent = `Reward: ${currRewardBct} BIT • Halving #${halvingIdx}`;
       document.getElementById("tabMempoolBadge").textContent = String(memCount);
 
       const strip = document.getElementById("visualBlocksStrip");
@@ -789,7 +782,7 @@
               <span class="mono text-[10px] font-extrabold text-amber-300">MEMPOOL</span>
               <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200">${memCount} tx</span>
             </div>
-            <div class="mono text-xs font-extrabold text-white mt-2">~1–210 Cent</div>
+            <div class="mono text-xs font-extrabold text-white mt-2">~1–210 Units</div>
             <div class="mono text-[10px] text-amber-200/80 mt-1 truncate">Menunggu Blok #${height + 1}</div>
           </button>
         `;
@@ -804,7 +797,7 @@
               <span class="mono text-xs font-extrabold text-white">#${b.index}</span>
               <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-500/25 text-violet-200">${hasTxLabel}</span>
             </div>
-            <div class="mono text-xs font-extrabold text-emerald-300 mt-2">+${rew} BCT</div>
+            <div class="mono text-xs font-extrabold text-emerald-300 mt-2">+${rew} BIT</div>
             <div class="mono text-[10px] text-slate-300 mt-1 truncate">${escapeHtml(b.miner || "GENESIS")}</div>
             <div class="mono text-[9px] text-slate-400 mt-0.5 truncate">${escapeHtml(String(b.hash || "").slice(0, 16))}...</div>
           </button>
@@ -836,7 +829,7 @@
                 <div class="mono text-[11px] text-slate-300 truncate">${escapeHtml(b.hash)}</div>
                 <div class="mono text-[10px] text-slate-400 truncate">Miner: ${escapeHtml(b.miner || "GENESIS")}</div>
               </div>
-              <span class="mono text-xs font-bold text-emerald-300 shrink-0">+${formatCents(parseBigIntSafe(b.rewardCents, 0n))} BCT</span>
+              <span class="mono text-xs font-bold text-emerald-300 shrink-0">+${formatCents(parseBigIntSafe(b.rewardCents, 0n))} BIT</span>
             </div>`);
           }
         }
@@ -847,7 +840,7 @@
               <div class="mono text-xs font-extrabold text-emerald-300">Alamat Buku Besar</div>
               <div class="mono text-[11px] text-white truncate">${escapeHtml(q)}</div>
             </div>
-            <span class="mono text-xs font-extrabold text-emerald-300 shrink-0">${formatCents(bal)} BCT</span>
+            <span class="mono text-xs font-extrabold text-emerald-300 shrink-0">${formatCents(bal)} BIT</span>
           </div>`);
         }
         listEl.innerHTML = matches.length
@@ -872,7 +865,7 @@
               <div class="mono text-[10px] text-slate-400 truncate mt-0.5">Miner: ${escapeHtml(b.miner || "GENESIS")}</div>
             </div>
             <div class="text-right shrink-0">
-              <div class="mono text-xs font-extrabold text-emerald-300">+${formatCents(parseBigIntSafe(b.rewardCents, 0n))} BCT</div>
+              <div class="mono text-xs font-extrabold text-emerald-300">+${formatCents(parseBigIntSafe(b.rewardCents, 0n))} BIT</div>
               <div class="mono text-[10px] text-slate-500">${b.timestamp ? new Date(b.timestamp * 1000).toLocaleTimeString("id-ID") : "-"}</div>
             </div>
           </div>
@@ -890,8 +883,8 @@
                 <div class="mono text-[10px] text-emerald-300 truncate">To: ${escapeHtml(tx.to || "-")}</div>
               </div>
               <div class="text-right shrink-0">
-                <div class="mono text-xs font-extrabold text-white">${formatCents(parseBigIntSafe(tx.amountCents, 0n))} BCT</div>
-                <div class="mono text-[10px] text-amber-300">Fee: ${parseBigIntSafe(tx.feeCents, 0n).toString()} Cent</div>
+                <div class="mono text-xs font-extrabold text-white">${formatCents(parseBigIntSafe(tx.amountCents, 0n))} BIT</div>
+                <div class="mono text-[10px] text-amber-300">Fee: ${parseBigIntSafe(tx.feeCents, 0n).toString()} Units</div>
               </div>
             </div>
           `).join("");
@@ -900,7 +893,7 @@
         titleEl.textContent = "Transaksi Terkonfirmasi di Buku Besar";
         const txsDesc = summary.confirmedTxs.slice().reverse();
         if (txsDesc.length === 0) {
-          listEl.innerHTML = `<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-5 text-center text-xs text-slate-400">Belum ada transaksi transfer BCT yang terkonfirmasi di blok.</div>`;
+          listEl.innerHTML = `<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-5 text-center text-xs text-slate-400">Belum ada transaksi transfer BIT yang terkonfirmasi di blok.</div>`;
         } else {
           listEl.innerHTML = txsDesc.map((item) => `
             <div onclick="selectConfirmedTxByBlock(${item.blockIndex})" class="cursor-pointer rounded-xl bg-slate-900/85 hover:bg-slate-800/90 border border-slate-800 p-3 flex items-center justify-between gap-3">
@@ -910,8 +903,8 @@
                 <div class="mono text-[10px] text-emerald-300 truncate">To: ${escapeHtml(item.tx.to || "-")}</div>
               </div>
               <div class="text-right shrink-0">
-                <div class="mono text-xs font-extrabold text-emerald-300">${formatCents(parseBigIntSafe(item.tx.amountCents, 0n))} BCT</div>
-                <div class="mono text-[10px] text-amber-300">Fee: ${parseBigIntSafe(item.tx.feeCents, 0n).toString()} Cent</div>
+                <div class="mono text-xs font-extrabold text-emerald-300">${formatCents(parseBigIntSafe(item.tx.amountCents, 0n))} BIT</div>
+                <div class="mono text-[10px] text-amber-300">Fee: ${parseBigIntSafe(item.tx.feeCents, 0n).toString()} Units</div>
               </div>
             </div>
           `).join("");
@@ -935,7 +928,7 @@
                   <div class="mono text-xs font-extrabold text-white truncate">${escapeHtml(addr)}</div>
                   <div class="mono text-[10px] text-amber-300 mt-0.5">Blok ditambang: ${blkCount} blok</div>
                 </div>
-                <div class="mono text-xs font-extrabold text-emerald-300 shrink-0">${formatCents(bal)} BCT</div>
+                <div class="mono text-xs font-extrabold text-emerald-300 shrink-0">${formatCents(bal)} BIT</div>
               </div>
             `;
           }).join("");
@@ -1028,7 +1021,7 @@
       const summary = computeLedgerSummary(explorerState.chain);
       if (summary.chainOk) {
         showBanner(
-          `Audit Sukses: ${explorerState.chain.length} blok terhubung valid • Total suplai tercetak ${formatCents(summary.mintedCents)} BCT • ${summary.confirmedTxs.length} tx terkonfirmasi.`,
+          `Audit Sukses: ${explorerState.chain.length} blok terhubung valid • Total suplai tercetak ${formatCents(summary.mintedCents)} BIT • ${summary.confirmedTxs.length} tx terkonfirmasi.`,
           false
         );
       } else {
@@ -1050,15 +1043,24 @@
         const ch = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
         ch.onmessage = (ev) => {
           const msg = ev && ev.data;
-          if (msg && msg.type === "miner_heartbeat" && msg.payload && msg.payload.address) {
+          if (!msg) return;
+          if (msg.type === "miner_heartbeat" && msg.payload && msg.payload.address) {
             livePeerMiners.set(String(msg.payload.address).trim().toLowerCase(), {
               active: Boolean(msg.payload.active),
               ts: Number(msg.ts || Math.floor(Date.now() / 1000))
             });
-          } else if (msg && msg.type === "block_mined" && msg.payload && msg.payload.block) {
+          } else if (msg.type === "tx_broadcast" && msg.payload && msg.payload.tx) {
+            const incomingTx = msg.payload.tx;
+            if (incomingTx.txId && !explorerState.mempool.some((m) => String(m.txId) === String(incomingTx.txId))) {
+              explorerState.mempool.push(incomingTx);
+            }
+          } else if (msg.type === "block_mined" && msg.payload && msg.payload.block) {
             const blk = msg.payload.block;
             if (typeof blk.index === "number" && blk.index === explorerState.chain.length) {
               explorerState.chain.push(blk);
+              if (blk.tx && blk.tx.txId) {
+                explorerState.mempool = explorerState.mempool.filter((m) => String(m.txId) !== String(blk.tx.txId));
+              }
               explorerState.selectedItem = { kind: "block", data: blk };
             }
           }
@@ -1067,7 +1069,8 @@
       }
     } catch (_) {}
 
-    window.addEventListener("storage", () => {
+    window.addEventListener("storage", (ev) => {
+      if (!ev || (ev.key !== STORAGE_KEY && ev.key !== ENC_STORAGE_KEY && ev.key !== "bitcent_node_url")) return;
       manualRefreshAll(false);
     });
 
